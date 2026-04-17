@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Paradoxo da Memória</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --green: #1DB954;
+  --green-light: #1ed760;
+  --bg: #0f0f0f;
+  --card: #181818;
+  --border: #2a2a2a;
+  --text: #fff;
+  --muted: #a7a7a7;
+  --wrong: #ff4d5a;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Space Grotesk', sans-serif;
+  display:flex;
+  justify-content:center;
+  padding:30px 16px;
+}
+
+.container { max-width:680px; width:100%; }
+
+.header { text-align:center; margin-bottom:20px; }
+
+h1 span { color: var(--green); }
+
+.progress-track {
+  height:4px;
+  background:var(--border);
+  border-radius:10px;
+  margin-bottom:20px;
+}
+
+.progress-fill {
+  height:100%;
+  background:linear-gradient(90deg,var(--green),var(--green-light));
+  width:0%;
+  transition:.4s;
+}
+
+.question-card {
+  background:var(--card);
+  padding:24px;
+  border-radius:16px;
+  margin-bottom:16px;
+}
+
+.q-title {
+  font-size:13px;
+  color: var(--muted);
+  margin-bottom:8px;
+}
+
+.q-text {
+  font-size:18px;
+  font-weight:600;
+}
+
+.options {
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+
+.option {
+  padding:14px;
+  border-radius:12px;
+  border:1px solid var(--border);
+  cursor:pointer;
+}
+
+.option.selected {
+  border-color: var(--green);
+}
+
+.option.correct {
+  border-color: var(--green);
+  background: rgba(29,185,84,0.15);
+}
+
+.option.wrong {
+  border-color: var(--wrong);
+  background: rgba(255,77,90,0.15);
+}
+
+.next-btn {
+  margin-top:20px;
+  width:100%;
+  padding:16px;
+  border:none;
+  border-radius:999px;
+  background:linear-gradient(90deg,var(--green),var(--green-light));
+  font-weight:700;
+  opacity:.5;
+  pointer-events:none;
+}
+
+.next-btn.active {
+  opacity:1;
+  pointer-events:auto;
+}
+
+#result-screen {
+  display:none;
+  text-align:center;
+}
+
+#result-screen.show {
+  display:block;
+}
+
+.score {
+  font-size:40px;
+  color: var(--green);
+}
+
+.feedback {
+  margin-top:12px;
+  color: var(--muted);
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="header">
+  <h1>Paradoxo da <span>Memória</span></h1>
+</div>
+
+<div class="progress-track">
+  <div class="progress-fill" id="progress-fill"></div>
+</div>
+
+<div id="quiz-area"></div>
+
+<div id="result-screen">
+  <div class="score" id="result-score"></div>
+  <div class="feedback" id="result-feedback"></div>
+  <button onclick="restart()">Recomeçar</button>
+</div>
+
+</div>
+
+<script>
+const questions = [
+{
+title: "CARGA COGNITIVA",
+q: "Por que o reconhecimento reduz o esforço mental?",
+options: [
+"Porque exige memorização constante",
+"Porque o cérebro identifica padrões com menor esforço",
+"Porque elimina decisões",
+"Porque simplifica o código"
+],
+correct: 1
+},
+{
+title: "PARADOXO DO SPOTIFY",
+q: "Qual é o efeito principal do modelo baseado em reconhecimento?",
+options: [
+"Usuário aprende profundamente",
+"Usuário depende da interface para navegar",
+"Interface fica mais lenta",
+"Sistema perde dados"
+],
+correct: 1
+},
+{
+title: "RECOGNITION VS RECALL",
+q: "Qual cenário exige mais memória ativa?",
+options: [
+"Escolher entre cards visuais",
+"Clicar em recomendação",
+"Digitar o nome exato de algo",
+"Ver histórico"
+],
+correct: 2
+},
+{
+title: "TRANSFERÊNCIA DE MEMÓRIA",
+q: "Como o sistema reduz a necessidade de lembrar?",
+options: [
+"Escondendo opções",
+"Mostrando sugestões e histórico",
+"Removendo funcionalidades",
+"Exigindo login constante"
+],
+correct: 1
+},
+{
+title: "TRADE-OFF DE UX",
+q: "Qual o risco de depender demais de reconhecimento?",
+options: [
+"Interface mais rápida",
+"Usuário não desenvolve modelo mental profundo",
+"Menos uso do app",
+"Mais bugs"
+],
+correct: 1
+}
+];
+
+let current = 0;
+let score = 0;
+let selected = null;
+let validated = false;
+
+function renderQuestion() {
+  const q = questions[current];
+
+  document.getElementById("progress-fill").style.width =
+    ((current + 1) / questions.length) * 100 + "%";
+
+  document.getElementById("quiz-area").innerHTML = `
+    <div class="question-card">
+      <div class="q-title">${q.title}</div>
+      <div class="q-text">${q.q}</div>
+    </div>
+
+    <div class="options">
+      ${q.options.map((opt, i) => `
+        <div class="option" onclick="selectOption(${i})" id="opt-${i}">
+          ${opt}
+        </div>
+      `).join("")}
+    </div>
+
+    <button class="next-btn" id="next-btn" onclick="nextStep()">
+      Avançar →
+    </button>
+  `;
+
+  selected = null;
+  validated = false;
+}
+
+function selectOption(i) {
+  if (validated) return;
+
+  selected = i;
+
+  document.querySelectorAll(".option").forEach(el => el.classList.remove("selected"));
+  document.getElementById("opt-" + i).classList.add("selected");
+
+  document.getElementById("next-btn").classList.add("active");
+}
+
+function nextStep() {
+  const q = questions[current];
+
+  if (!validated) {
+    validated = true;
+
+    document.querySelectorAll(".option").forEach((el, i) => {
+      if (i === q.correct) el.classList.add("correct");
+      if (i === selected && i !== q.correct) el.classList.add("wrong");
+    });
+
+    if (selected === q.correct) score++;
+
+    document.getElementById("next-btn").innerText = "Continuar →";
+  } else {
+    current++;
+    if (current >= questions.length) {
+      showResult();
+    } else {
+      renderQuestion();
+    }
+  }
+}
+
+function showResult() {
+  document.getElementById("quiz-area").innerHTML = "";
+  const rs = document.getElementById("result-screen");
+  rs.classList.add("show");
+
+  document.getElementById("result-score").innerText =
+    `${score} / ${questions.length}`;
+
+  let feedback = "";
+
+  if (score === questions.length) {
+    feedback = "Mandou muito bem. Você entendeu bem a ideia geral.";
+  } 
+  else if (score >= 3) {
+    feedback = "Você foi bem, mas ainda tem alguns pontos pra revisar.";
+  } 
+  else {
+    feedback = "Vale dar mais uma olhada no conteúdo e tentar de novo.";
+  }
+
+  document.getElementById("result-feedback").innerText = feedback;
+}
+
+function restart() {
+  current = 0;
+  score = 0;
+  document.getElementById("result-screen").classList.remove("show");
+  renderQuestion();
+}
+
+renderQuestion();
+</script>
+
+</body>
+</html>
